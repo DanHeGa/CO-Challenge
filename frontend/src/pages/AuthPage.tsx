@@ -1,16 +1,9 @@
 import { useState, useEffect } from "react";
-import type { AppState } from "../types";
-
 interface Props {
-  onAuth: (method: "github" | "email") => void;
+  onAuth: (method: "github") => void;
 }
 
-interface Props {
-  state: AppState;
-  setState: (s: Partial<AppState>) => void;
-}
 
-type Mode = "login" | "signup";
 
 const GitHubIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -74,29 +67,10 @@ function TypingAnimation() {
 }
 
 export default function AuthPage({ onAuth }: Props) {
-  const [mode, setMode] = useState<Mode>("login");
-  const [showPw, setShowPw] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [submitted, setSubmitted] = useState(false);
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => { setTimeout(() => setMounted(true), 60); }, []);
-
-  const handleSwitch = (m: Mode) => {
-    setMode(m); setForm({ name: "", email: "", password: "" }); setSubmitted(false);
-  };
-
-  const handleSubmit = () => {
-    setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setSubmitted(true);
-      setTimeout(() => {
-        onAuth("email");
-      }, 800);
-    }, 900);
-  };
 
   return (
     <>
@@ -588,89 +562,31 @@ export default function AuthPage({ onAuth }: Props) {
             <div className="card-header">
               <div className="mode-comment">
                 <span className="c-slash">// </span>
-                {mode === "login" ? "authenticate user session" : "create new user account"}
+                authenticate with GitHub
               </div>
               <div className="card-title">
                 <span className="accent">{">"} </span>
-                {mode === "login" ? "Sign in" : "Register"}
+                Start bringing your ideas to life.
               </div>
               <div className="card-sub">
-                {mode === "login" ? "Welcome back. Resume where you left off." : "Join thousands of engineers shipping faster."}
+                Welcome back. Continue with your GitHub account.
               </div>
             </div>
 
-            <div className="tabs">
-              <button className={`tab ${mode === "login" ? "active" : ""}`} onClick={() => handleSwitch("login")}>
-                login()
-              </button>
-              <button className={`tab ${mode === "signup" ? "active" : ""}`} onClick={() => handleSwitch("signup")}>
-                register()
-              </button>
-            </div>
+
+
 
             {submitted && (
               <div className="success-banner">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                {mode === "login" ? "Session started successfully." : "Account created. Welcome aboard."}
+                Session started successfully.
               </div>
             )}
 
-            {mode === "signup" && (
-              <div className="field field-reveal">
-                <label><span className="label-dot" />name</label>
-                <input type="text" placeholder="Jane Doe" value={form.name}
-                  onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
-              </div>
-            )}
-
-            <div className="field">
-              <label><span className="label-dot" />email</label>
-              <input type="email" placeholder="dev@example.com" value={form.email}
-                onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
-            </div>
-
-            <div className="field">
-              <label><span className="label-dot" />password</label>
-              <div className="input-wrap">
-                <input type={showPw ? "text" : "password"}
-                  placeholder={mode === "signup" ? "min. 8 chars" : "••••••••••••"}
-                  className="pad-r"
-                  value={form.password}
-                  onChange={e => setForm(f => ({ ...f, password: e.target.value }))} />
-                <button className="eye-btn" type="button" onClick={() => setShowPw(v => !v)} tabIndex={-1}>
-                  <EyeIcon open={showPw} />
-                </button>
-              </div>
-            </div>
-
-            {mode === "login" && (
-              <div className="forgot-row">
-                <span className="forgot">// forgot password?</span>
-              </div>
-            )}
-
-            <button className="btn-primary" onClick={handleSubmit} disabled={loading}>
-              {loading
-                ? <><span className="spinner" />running...</>
-                : mode === "login" ? "$ auth login" : "$ auth register"}
-            </button>
-
-            <div className="divider">
-              <div className="div-line" />
-              <span className="div-text">or continue with</span>
-              <div className="div-line" />
-            </div>
-
-            <button className="btn-github" onClick={() => onAuth("github")}>
+            <button className="btn-github" style={{ width: "100%", marginTop: 24 }} onClick={() => { setSubmitted(true); setTimeout(() => onAuth("github"), 900); }}>
               <GitHubIcon />
-              github oauth
+              Continue with GitHub
             </button>
-
-            <p className="footer-note">
-              {mode === "login"
-                ? <>No account? <button onClick={() => handleSwitch("signup")}>register()</button></>
-                : <>Have an account? <button onClick={() => handleSwitch("login")}>login()</button></>}
-            </p>
           </div>
         </div>
       </div>
