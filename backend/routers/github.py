@@ -2,7 +2,7 @@
 GitHub Router
 -------------
   GET  /api/github/authorize   → redirect URL for OAuth
-  POST /api/github/callback    → exchange code for token
+  GET  /api/github/callback    → exchange code for token
   GET  /api/github/repos       → list user repos
 """
 
@@ -30,11 +30,11 @@ async def github_authorize():
     return {"auth_url": url}
 
 
-@router.post("/callback")
-async def github_callback(payload: GitHubCallbackPayload):
+@router.get("/callback")
+async def github_callback(code: str):
     """Exchange an OAuth code for an access token + user profile."""
     try:
-        token_data = await github_service.exchange_code_for_token(payload.code)
+        token_data = await github_service.exchange_code_for_token(code)
         user = await github_service.get_github_user(token_data["access_token"])
         return {
             "access_token": token_data["access_token"],
