@@ -48,6 +48,13 @@ export default function RepoConnectPage({ state, setState }: Props) {
     }
   };
 
+  const isValidGithubUrl = urlInput.startsWith("https://github.com/");
+
+  const isButtonDisabled =
+    tab === "github"
+      ? !selected
+      : !isValidGithubUrl;
+
   return (
     <div className="rcp-page page-enter">
       <style>{`
@@ -87,6 +94,10 @@ export default function RepoConnectPage({ state, setState }: Props) {
           border: 1px solid var(--border);
           border-radius: 16px;
           overflow: hidden;
+
+          display: flex;
+          flex-direction: column;
+          max-height: 70vh; 
         }
 
         .rcp-tabs {
@@ -122,7 +133,11 @@ export default function RepoConnectPage({ state, setState }: Props) {
         }
         .rcp-tab-disabled { opacity: 0.35; cursor: not-allowed; }
 
-        .rcp-body { padding: 24px; }
+        .rcp-body {
+          padding: 24px;
+          overflow-y: auto; 
+          flex: 1; 
+        }
 
         /* GitHub repo list */
         .rcp-search-wrap { position: relative; margin-bottom: 16px; }
@@ -263,6 +278,8 @@ export default function RepoConnectPage({ state, setState }: Props) {
           display: flex;
           align-items: center;
           justify-content: space-between;
+
+          background: var(--surface); 
         }
         .rcp-footer-info { font-size: 11px; color: var(--text-faint); }
         .rcp-footer-info strong { color: var(--purple-hi); font-weight: 500; }
@@ -388,7 +405,7 @@ export default function RepoConnectPage({ state, setState }: Props) {
           <button
             className="btn-primary"
             onClick={handleContinue}
-            disabled={tab === "github" ? !selected : false}
+            disabled={isButtonDisabled}
           >
             Start Audit
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
