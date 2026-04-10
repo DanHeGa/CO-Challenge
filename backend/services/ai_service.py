@@ -1,7 +1,7 @@
 """
 AI Service
 ----------
-Uses Anthropic's Claude to:
+Uses Google Gemini to:
   • Analyse a repository snapshot
   • Generate a structured roadmap with ordered steps
   • Generate code/diffs for each step
@@ -10,34 +10,41 @@ Uses Anthropic's Claude to:
 import json
 from typing import Any
 
-import anthropic
+import google.generativeai as genai
 
 from config import get_settings
 
 settings = get_settings()
 
-_client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+genai.configure(api_key=settings.gemini_api_key)
 
-MODEL = "claude-opus-4-5"
+MODEL = "gemini-2.0-flash"
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _chat(system: str, user: str, max_tokens: int = 4096) -> str:
+def _chat(system: str, user: str) -> str:
     """Send a single-turn message and return the text response."""
-    response = _client.messages.create(
-        model=MODEL,
-        max_tokens=max_tokens,
-        system=system,
-        messages=[{"role": "user", "content": user}],
+    model = genai.GenerativeModel(
+        model_name=MODEL,
+        system_instruction=system,
     )
-    return response.content[0].text
+    response = model.generate_content(user)
+    return response.text
 
 
-def _json_chat(system: str, user: str, max_tokens: int = 4096) -> Any:
-    """Same as _chat but parses the response as JSON."""
-    raw = _chat(system, user + "\n\nRespond ONLY with valid JSON. No markdown fences.", max_tokens)
-    # Strip accidental fences
-    raw = raw.strip().lstrip("```json").lstrip("```").rstrip("```").strip()
+def _json_chat(system: str, user: str) -> Any:
+    """Same as _chat but requests JSON output and parses it."""
+    model = genai.GenerativeModel(
+        model_name=MODEL,
+        system_instruction=system,
+        generation_config=genai.GenerationConfig(
+            response_mime_type="application/json",
+        ),
+    )
+    response = model.generate_content(user)
+    raw = response.text.strip()
+    # Strip accidental markdown fences just in case
+    raw = raw.lstrip("```json").lstrip("```").rstrip("```").strip()
     return json.loads(raw)
 
 
@@ -47,8 +54,8 @@ def analyse_repository(structure_json: dict, summary: str) -> dict:
     """
     Given the directory structure and a summary, return a structured analysis:
     {
-      "issues": [...],          # list of identified problems
-      "tech_stack": {...},      # detected technologies
+      "issues": [...],
+      "tech_stack": {...},
       "scalability_score": 0-10,
       "recommendations": [...],
       "priority_areas": [...]
@@ -73,7 +80,7 @@ Return a JSON object with these keys:
 - recommendations: list of strings (actionable improvements)
 - priority_areas: list of strings (what to tackle first)
 """
-    return _json_chat(system, user, max_tokens=2048)
+    return _json_chat(system, user)
 
 
 # ── Roadmap Generation ────────────────────────────────────────────────────────
@@ -122,7 +129,7 @@ Return a JSON object with keys:
 Order steps from highest impact / lowest risk first.
 Limit to 8 steps maximum.
 """
-    return _json_chat(system, user, max_tokens=3000)
+    return _json_chat(system, user)
 
 
 # ── Code Generation ───────────────────────────────────────────────────────────
@@ -143,7 +150,7 @@ def generate_step_implementation(
         {
           "path": "src/components/Button.jsx",
           "action": "create|modify|delete",
-          "content": "..."   # full new file content (for create/modify)
+          "content": "...",
           "reason": "..."
         },
         ...
@@ -156,7 +163,7 @@ for hackathon projects. You write clean, well-structured code and provide comple
 contents (not partial snippets). Follow best practices for the detected tech stack."""
 
     files_context = "\n\n".join(
-        f"=== {path} ===\n{content[:3000]}"  # cap per file to avoid overflows
+        f"=== {path} ===\n{content[:3000]}"
         for path, content in file_contents.items()
     )
 
@@ -182,7 +189,7 @@ Return a JSON object with keys:
     - reason: string (why this file was changed)
 - commit_message: string (conventional commit format)
 """
-    return _json_chat(system, user, max_tokens=8000)
+    return _json_chat(system, user)
 
 
 # ── Summary generation ────────────────────────────────────────────────────────
@@ -196,4 +203,4 @@ def summarise_repository(structure_json: dict, readme_content: str = "") -> str:
 README (if available):
 {readme_content[:2000]}
 """
-    return _chat(system, user, max_tokens=200)
+    return _chat(system, user)
