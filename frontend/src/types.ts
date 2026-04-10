@@ -16,7 +16,7 @@ export interface RoadmapItem {
 }
 
 export interface AppState {
-  page: "landing" | "roadmap" | "step-detail";
+  page: "landing" | "roadmap" | "step-detail" | "scanning" | "repo-connect" | "auth";
   repoName: string;
   selectedItem: RoadmapItem | null;
   /** IDs of sections the user has fully resolved and marked as done */

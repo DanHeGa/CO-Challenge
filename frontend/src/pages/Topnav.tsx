@@ -27,7 +27,7 @@ export default function TopNav({ state, setState }: Props) {
     <nav className="topnav">
       <div className="topnav-logo">
         <div className="topnav-logo-icon">{CODE_ICON}</div>
-        <span className="topnav-logo-text">DevHub</span>
+        <span className="topnav-logo-text">Atlas Deployments</span>
         <span className="topnav-badge">BETA</span>
         {crumbs.length > 0 && (
           <div style={{ display: "flex", alignItems: "center", gap: "6px", marginLeft: "16px" }}>
