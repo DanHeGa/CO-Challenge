@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { AppState } from "../types";
+import { supabase } from "../supabaseClient";
 
 interface Props {
   state: AppState;
@@ -30,7 +31,86 @@ export default function RepoConnectPage({ state, setState }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [urlError, setUrlError] = useState("");
 
-  const filtered = MOCK_REPOS.filter(r =>
+  const [repos, setRepos] = useState([]);
+
+  // Retrieve token fron localstorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem("session");
+    if (stored) {
+      const session = JSON.parse(stored);
+      if (session.provider === "github") {
+        setState({ authMethod: "github", githubToken: session.provider_token });
+      }
+    }
+  }, [setState]);
+
+  useEffect(() => {
+    const fetchGithubToken = async () => {
+      let githubToken = null;
+
+      // Intentar obtener el token desde Supabase
+      try {
+        const { data: session } = await supabase.auth.getSession();
+        githubToken = session?.session?.provider_token;
+      } catch (error) {
+        console.error("Error fetching session from Supabase:", error);
+      }
+
+      // Si no se encuentra en Supabase, intentar desde localStorage
+      if (!githubToken) {
+        const stored = localStorage.getItem("session");
+        if (stored) {
+          const session = JSON.parse(stored);
+          if (session.provider === "github") {
+            githubToken = session.provider_token;
+          }
+        }
+      }
+
+      // Actualizar el estado global si se encuentra el token
+      if (githubToken) {
+        setState({ authMethod: "github", githubToken });
+      } else {
+        console.error("No GitHub token found.");
+      }
+    };
+
+    if (isGithub && !state.githubToken) {
+      fetchGithubToken();
+    }
+  }, [isGithub, state.githubToken, setState]);
+
+  useEffect(() => {
+    if (isGithub && state.githubToken) {
+      fetch("https://api.github.com/user/repos", {
+        headers: {
+          Authorization: `Bearer ${state.githubToken}`,
+        },
+      })
+        .then(res => {
+          if (!res.ok) {
+            throw new Error(`GitHub API error: ${res.status}`);
+          }
+          return res.json();
+        })
+        .then(data => {
+          console.log("Fetched repos:", data);
+          const mapped = data.map((r: any) => ({
+            name: r.name,
+            desc: r.description || "No description",
+            lang: r.language || "Unknown",
+            updated: r.pushed_at ? new Date(r.pushed_at).toLocaleDateString() : "Unknown",
+            private: r.private,
+          }));
+          setRepos(mapped);
+        })
+        .catch(err => {
+          console.error("Failed to fetch repos:", err);
+        });
+    }
+  }, [isGithub, state.githubToken]);
+
+  const filtered = repos.filter(r =>
     r.name.toLowerCase().includes(search.toLowerCase()) ||
     r.desc.toLowerCase().includes(search.toLowerCase())
   );

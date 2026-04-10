@@ -15,6 +15,9 @@ export const SignWithGithub = ({ onSuccess }: Props) => {
 
     useEffect(() => {
         if (session){
+            // save to localstorage
+            localStorage.setItem("session", JSON.stringify(session));
+
             console.log("GitHub session ready:", session);
             onSuccess?.("github");
         }
