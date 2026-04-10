@@ -7,7 +7,7 @@ import ScanningPage from "./pages/Scanningpage";
 import RoadmapPage from "./pages/Roadmappage";
 import StepDetailPage from "./pages/Stepdetailpage";
 import TopNav from "./pages/Topnav";
-import { SignWithGithub } from "./components/SignWithGithub";
+import { Auth } from "./context/AuthContext";
 
 const INITIAL_STATE: AppState = {
   page: "auth",
@@ -16,15 +16,23 @@ const INITIAL_STATE: AppState = {
   repoName: "",
   selectedItem: null,
   scanStatus: "idle",
+  completedSections: [],
 };
 
 export default function App() {
+  const { session } = Auth();
   const [state, setStateRaw] = useState<AppState>(INITIAL_STATE);
   const setState = (partial: Partial<AppState>) => setStateRaw(prev => ({ ...prev, ...partial }));
 
   const handleAuth = (method: "github" | "email") => {
     setState({ authMethod: method, page: "repo-connect", scanStatus: "idle" });
   };
+
+  useEffect(() => {
+    if (session && state.page === "auth") {
+      setState({ authMethod: "github", page: "repo-connect" });
+    }
+  }, [session]);
 
   return (
     <>

@@ -1,7 +1,11 @@
 import { useEffect } from "react";
 import { Auth } from "../context/AuthContext";
 
-export const SignWithGithub = () => {
+interface Props {
+    onSuccess?: (method: "github" | "email") => void;
+}
+
+export const SignWithGithub = ({ onSuccess }: Props) => {
     const { session, SignInWithGithub } = Auth();
     const GitHubIcon = () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -12,8 +16,9 @@ export const SignWithGithub = () => {
     useEffect(() => {
         if (session){
             console.log("GitHub session ready:", session);
+            onSuccess?.("github");
         }
-    }, [session]);
+    }, [session, onSuccess]);
 
     const handleSignIn = async () => {
         try{
