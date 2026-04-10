@@ -13,6 +13,29 @@ Many hackathon projects stay at the idea stage because the codebase is rushed, p
 - `Supabase`: handles authentication and session storage.
 - `GitHub OAuth`: used to sign in and connect a repository.
 
+### Folder Structure
+
+```text
+CO-Challenge/
+├── frontend/
+│   ├── src/
+│   │   ├── components/      # Reusable UI pieces such as auth buttons and sign out
+│   │   ├── context/         # Authentication context and shared state
+│   │   ├── pages/           # App screens: auth, repo connect, roadmap, scanning
+│   │   ├── App.tsx          # Main frontend entry component
+│   │   └── types.ts         # Shared frontend TypeScript types
+│   └── package.json
+├── backend/
+│   ├── main.py              # FastAPI app entry point
+│   ├── config.py            # Environment and settings configuration
+│   ├── database.py          # Supabase client setup
+│   ├── routers/             # API route handlers
+│   ├── services/            # GitHub, AI, and execution logic
+│   ├── models/              # Pydantic schemas
+│   └── requirements.txt
+└── README.md
+```
+
 The flow is intentionally simple:
 
 1. User signs in with GitHub.
