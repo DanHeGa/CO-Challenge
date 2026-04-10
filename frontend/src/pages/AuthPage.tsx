@@ -1,4 +1,14 @@
 import { useState, useEffect } from "react";
+import type { AppState } from "../types";
+
+interface Props {
+  onAuth: (method: "github" | "email") => void;
+}
+
+interface Props {
+  state: AppState;
+  setState: (s: Partial<AppState>) => void;
+}
 
 type Mode = "login" | "signup";
 
@@ -63,7 +73,7 @@ function TypingAnimation() {
   );
 }
 
-export default function AuthPage() {
+export default function AuthPage({ onAuth }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [showPw, setShowPw] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -79,7 +89,13 @@ export default function AuthPage() {
 
   const handleSubmit = () => {
     setLoading(true);
-    setTimeout(() => { setLoading(false); setSubmitted(true); }, 900);
+    setTimeout(() => {
+      setLoading(false);
+      setSubmitted(true);
+      setTimeout(() => {
+        onAuth("email");
+      }, 800);
+    }, 900);
   };
 
   return (
@@ -523,7 +539,7 @@ export default function AuthPage() {
                   <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />
                 </svg>
               </div>
-              <span className="logo-text">DevHub</span>
+              <span className="logo-text">Atlas Deployments</span>
               <span className="logo-badge">BETA</span>
             </div>
 
@@ -540,7 +556,7 @@ export default function AuthPage() {
                 <div className="dot dot-r" />
                 <div className="dot dot-y" />
                 <div className="dot dot-g" />
-                <span className="terminal-title">zsh — devhub</span>
+                <span className="terminal-title">zsh — Atlas Deployments</span>
               </div>
               <TypingAnimation />
             </div>
@@ -645,7 +661,7 @@ export default function AuthPage() {
               <div className="div-line" />
             </div>
 
-            <button className="btn-github">
+            <button className="btn-github" onClick={() => onAuth("github")}>
               <GitHubIcon />
               github oauth
             </button>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AppState } from "../types";
 
 interface Props {
@@ -6,35 +6,97 @@ interface Props {
   setState: (s: Partial<AppState>) => void;
 }
 
+type FixStatus = "ok" | "needs_fix";
+type FixMode = "manual" | "agent" | null;
+type FixState = "pending" | "ai-fixing" | "done";
+
+type StepState = {
+  id: string;
+  status: FixStatus;
+  mode: FixMode;
+  state: FixState;
+};
+
 const SEV_CONFIG = {
-  critical: { label: "Critical",  color: "var(--red)",     bg: "var(--red-dim)",    border: "rgba(248,113,113,0.25)" },
-  warning:  { label: "Warning",   color: "var(--yellow)",  bg: "var(--yellow-dim)", border: "rgba(251,191,36,0.25)" },
-  info:     { label: "Review",    color: "var(--blue-hi)", bg: "var(--blue-dim)",   border: "rgba(96,165,250,0.25)" },
-  good:     { label: "Good",      color: "var(--green)",   bg: "var(--green-dim)",  border: "rgba(74,222,128,0.25)" },
+  critical: { label: "Critical", color: "var(--red)",     bg: "var(--red-dim)",    border: "rgba(248,113,113,0.25)" },
+  warning:  { label: "Warning",  color: "var(--yellow)",  bg: "var(--yellow-dim)", border: "rgba(251,191,36,0.25)"  },
+  info:     { label: "Review",   color: "var(--blue-hi)", bg: "var(--blue-dim)",   border: "rgba(96,165,250,0.25)"  },
+  good:     { label: "Good",     color: "var(--green)",   bg: "var(--green-dim)",  border: "rgba(74,222,128,0.25)"  },
 };
 
 export default function StepDetailPage({ state, setState }: Props) {
   const item = state.selectedItem!;
   const cfg = SEV_CONFIG[item.severity];
 
-  // Which substeps the user has ticked as resolved
-  const [checked, setChecked] = useState<Set<string>>(new Set());
-  // Whether user has clicked "I've reviewed all checks"
-  const [reviewed, setReviewed] = useState(false);
-  // Agent state
-  const [agentAccepted, setAgentAccepted] = useState(false);
-  const [agentDismissed, setAgentDismissed] = useState(false);
+  const [stepsState, setStepsState] = useState<Record<string, StepState>>({});
+  const [analysing, setAnalysing] = useState(true);
 
-  const allChecked = checked.size === item.substeps.length;
-  const uncheckedCount = item.substeps.length - checked.size;
+  // Simulated analysis on mount
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const result: Record<string, StepState> = {};
+      item.substeps.forEach(step => {
+        const needsFix = Math.random() > 0.5;
+        result[step.id] = {
+          id: step.id,
+          status: needsFix ? "needs_fix" : "ok",
+          mode: null,
+          state: needsFix ? "pending" : "done",
+        };
+      });
+      setStepsState(result);
+      setAnalysing(false);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [item]);
 
-  const toggle = (id: string) => {
-    setChecked(prev => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
+  // AI auto-fix simulation
+  useEffect(() => {
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    Object.values(stepsState).forEach(step => {
+      if (step.mode === "agent" && step.state === "ai-fixing") {
+        const t = setTimeout(() => {
+          setStepsState(prev => ({
+            ...prev,
+            [step.id]: { ...prev[step.id], state: "done" },
+          }));
+        }, 1400 + Math.random() * 600);
+        timers.push(t);
+      }
     });
+    return () => timers.forEach(clearTimeout);
+  }, [stepsState]);
+
+  const setMode = (id: string, mode: FixMode) => {
+    setStepsState(prev => ({
+      ...prev,
+      [id]: {
+        ...prev[id],
+        mode,
+        state: mode === "agent" ? "ai-fixing" : "pending",
+      },
+    }));
   };
+
+  const cancelMode = (id: string) => {
+    setStepsState(prev => ({
+      ...prev,
+      [id]: { ...prev[id], mode: null, state: "pending" },
+    }));
+  };
+
+  const markDone = (id: string) => {
+    setStepsState(prev => ({
+      ...prev,
+      [id]: { ...prev[id], state: "done" },
+    }));
+  };
+
+  const steps = Object.values(stepsState);
+  const totalSteps = steps.length;
+  const resolvedCount = steps.filter(s => s.state === "done").length;
+  const progressPct = totalSteps > 0 ? Math.round((resolvedCount / totalSteps) * 100) : 0;
+  const allResolved = totalSteps > 0 && resolvedCount === totalSteps;
 
   const markSectionDone = () => {
     const already = state.completedSections ?? [];
@@ -48,484 +110,419 @@ export default function StepDetailPage({ state, setState }: Props) {
   return (
     <div className="sd-page page-enter">
       <style>{`
-        @keyframes sdSpin { to { transform: rotate(360deg); } }
-        @keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
-        @keyframes agentIn { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
-
         .sd-page {
           min-height: 100vh;
-          padding: 80px 40px 60px;
+          padding: 64px 40px 80px;
           background: var(--bg);
-          max-width: 860px;
+          max-width: 820px;
           margin: 0 auto;
         }
 
+        /* ── Back ── */
         .sd-back {
           display: inline-flex;
           align-items: center;
-          gap: 8px;
+          gap: 6px;
           font-size: 12px;
           color: var(--text-faint);
           cursor: pointer;
-          margin-bottom: 28px;
-          padding: 6px 0;
-          border: none;
+          margin-bottom: 36px;
           background: none;
-          font-family: 'JetBrains Mono', monospace;
+          border: none;
+          padding: 0;
           transition: color 0.15s;
         }
-        .sd-back:hover { color: var(--purple-hi); }
+        .sd-back:hover { color: var(--text); }
 
+        /* ── Header ── */
         .sd-header {
           display: flex;
           align-items: flex-start;
           gap: 18px;
-          margin-bottom: 32px;
+          margin-bottom: 28px;
+          padding-bottom: 28px;
+          border-bottom: 1px solid var(--border);
         }
-        .sd-header-icon {
-          width: 52px; height: 52px;
+
+        .sd-icon {
+          width: 52px;
+          height: 52px;
+          border-radius: 12px;
           background: var(--surface2);
           border: 1px solid var(--border);
-          border-radius: 14px;
-          display: flex; align-items: center; justify-content: center;
+          display: flex;
+          align-items: center;
+          justify-content: center;
           font-size: 24px;
           flex-shrink: 0;
         }
-        .sd-header-meta { flex: 1; }
-        .sd-header-top {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          margin-bottom: 6px;
-          flex-wrap: wrap;
-        }
-        .sd-section-num { font-size: 11px; color: var(--text-faint); letter-spacing: 0.04em; }
-        .sd-sev-badge {
-          display: flex;
+
+        .sd-sev-pill {
+          display: inline-flex;
           align-items: center;
           gap: 5px;
-          padding: 3px 9px;
-          border-radius: 5px;
           font-size: 10px;
           font-weight: 600;
           letter-spacing: 0.06em;
           text-transform: uppercase;
+          padding: 3px 9px;
+          border-radius: 99px;
+          margin-bottom: 8px;
+          border: 1px solid;
         }
-        .sd-sev-dot { width: 5px; height: 5px; border-radius: 50%; }
+
         .sd-title {
-          font-family: 'Syne', sans-serif;
-          font-size: 28px;
+          font-size: 24px;
           font-weight: 800;
           color: var(--text);
-          letter-spacing: -0.03em;
           margin-bottom: 6px;
+          line-height: 1.25;
         }
-        .sd-desc { font-size: 13px; color: var(--text-dim); font-weight: 300; line-height: 1.6; }
 
-        /* Progress bar */
-        .sd-check-progress {
+        .sd-desc {
+          font-size: 13px;
+          color: var(--text-dim);
+          line-height: 1.6;
+        }
+
+        /* ── Progress ── */
+        .sd-progress {
+          margin-bottom: 28px;
+        }
+
+        .sd-progress-labels {
+          display: flex;
+          justify-content: space-between;
+          font-size: 12px;
+          color: var(--text-faint);
+          margin-bottom: 8px;
+        }
+
+        .sd-progress-track {
+          height: 3px;
+          background: var(--surface2);
+          border-radius: 99px;
+          overflow: hidden;
+        }
+
+        .sd-progress-fill {
+          height: 100%;
+          background: var(--green);
+          border-radius: 99px;
+          transition: width 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ── Steps ── */
+        .sd-steps { display: flex; flex-direction: column; gap: 8px; }
+
+        .sd-step {
+          padding: 18px 20px;
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          background: var(--surface);
+          transition: border-color 0.2s, background 0.2s;
+        }
+        .sd-step.step-resolved {
+          border-color: rgba(74, 222, 128, 0.3);
+          background: var(--green-dim);
+        }
+        .sd-step.step-fixing {
+          border-color: rgba(96, 165, 250, 0.3);
+        }
+
+        .sd-step-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 8px;
+        }
+
+        .sd-step-label {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 14px;
+          font-weight: 600;
+          color: var(--text);
+        }
+
+        .sd-step-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          flex-shrink: 0;
+        }
+
+        .sd-badge {
+          font-size: 10px;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          padding: 3px 9px;
+          border-radius: 99px;
+          white-space: nowrap;
+        }
+
+        .sd-step-desc {
+          font-size: 12px;
+          color: var(--text-dim);
+          line-height: 1.65;
+          margin-bottom: 14px;
+        }
+
+        /* ── Actions ── */
+        .sd-actions { display: flex; gap: 8px; align-items: center; }
+
+        .sd-btn {
+          font-size: 12px;
+          font-weight: 500;
+          padding: 7px 14px;
+          border-radius: 8px;
+          cursor: pointer;
+          border: 1px solid var(--border);
+          background: var(--surface2);
+          color: var(--text);
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          transition: opacity 0.15s, transform 0.1s;
+        }
+        .sd-btn:hover { opacity: 0.85; }
+        .sd-btn:active { transform: scale(0.97); }
+
+        .sd-btn-ai {
+          background: var(--grad);
+          border-color: transparent;
+          color: #fff;
+        }
+
+        .sd-btn-confirm {
+          background: var(--green);
+          border-color: transparent;
+          color: #000;
+        }
+
+        .sd-btn-ghost {
+          background: transparent;
+          color: var(--text-faint);
+          border-color: transparent;
+        }
+        .sd-btn-ghost:hover { color: var(--text); background: var(--surface2); }
+
+        /* ── AI spinner ── */
+        .sd-ai-spinner {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 12px;
+          color: var(--blue-hi);
+        }
+
+        .sd-spinner {
+          width: 14px;
+          height: 14px;
+          border: 2px solid var(--blue-dim);
+          border-top-color: var(--blue-hi);
+          border-radius: 50%;
+          animation: sd-spin 0.7s linear infinite;
+          flex-shrink: 0;
+        }
+        @keyframes sd-spin { to { transform: rotate(360deg); } }
+
+        /* ── Section done ── */
+        .sd-section-done {
+          margin-top: 28px;
+          padding-top: 28px;
+          border-top: 1px solid var(--border);
           display: flex;
           align-items: center;
           gap: 14px;
-          padding: 14px 18px;
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 11px;
-          margin-bottom: 20px;
         }
-        .sd-check-track {
-          flex: 1;
-          height: 4px;
-          background: var(--surface2);
-          border-radius: 2px;
-          overflow: hidden;
-        }
-        .sd-check-fill {
-          height: 100%;
-          background: var(--grad);
-          border-radius: 2px;
-          transition: width 0.3s ease;
-        }
-        .sd-check-label { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
-        .sd-check-label strong { color: var(--text); font-weight: 500; }
 
-        /* Checklist */
-        .sd-steps-label {
-          font-size: 10px;
-          color: var(--text-faint);
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          margin-bottom: 10px;
-        }
-        .sd-steps { display: flex; flex-direction: column; gap: 6px; margin-bottom: 28px; }
-
-        .sd-step {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 10px;
-          padding: 13px 16px;
-          display: flex;
-          align-items: center;
-          gap: 13px;
-          cursor: pointer;
-          transition: all 0.18s;
-          user-select: none;
-        }
-        .sd-step:hover { border-color: var(--border-hi); background: var(--surface2); }
-        .sd-step.is-checked { border-color: rgba(74,222,128,0.3); background: rgba(74,222,128,0.04); }
-
-        .sd-checkbox {
-          width: 22px; height: 22px;
-          border-radius: 6px;
-          border: 1.5px solid var(--border-hi);
-          background: var(--surface2);
-          display: flex; align-items: center; justify-content: center;
-          flex-shrink: 0;
-          transition: all 0.18s;
-        }
-        .sd-step.is-checked .sd-checkbox {
+        .sd-section-done-btn {
+          font-size: 13px;
+          font-weight: 700;
+          padding: 10px 20px;
+          border-radius: 8px;
           background: var(--green);
-          border-color: var(--green);
-        }
-        .sd-step-content { flex: 1; min-width: 0; }
-        .sd-step-label {
-          font-size: 13px;
-          font-weight: 500;
-          color: var(--text);
-          margin-bottom: 2px;
-          transition: color 0.18s;
-        }
-        .sd-step.is-checked .sd-step-label {
-          color: var(--text-dim);
-          text-decoration: line-through;
-          text-decoration-color: rgba(74,222,128,0.4);
-        }
-        .sd-step-desc { font-size: 11px; color: var(--text-dim); font-weight: 300; line-height: 1.5; }
-
-        /* Review CTA */
-        .sd-review-bar {
-          padding: 18px 20px;
-          background: var(--surface);
-          border: 1px solid var(--border-hi);
-          border-radius: 12px;
-          margin-bottom: 20px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          flex-wrap: wrap;
-          animation: fadeUp 0.3s ease;
-        }
-        .sd-review-info { font-size: 13px; color: var(--text-dim); }
-        .sd-review-info strong { color: var(--text); font-weight: 500; }
-        .btn-review {
-          padding: 10px 22px;
-          background: var(--grad);
-          border: none;
-          border-radius: 8px;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 12px;
-          font-weight: 600;
-          color: white;
-          cursor: pointer;
-          letter-spacing: 0.04em;
-          transition: all 0.2s;
-          box-shadow: 0 4px 18px var(--glow-p);
-          white-space: nowrap;
-        }
-        .btn-review:hover { transform: translateY(-1px); box-shadow: 0 6px 24px var(--glow-p); }
-        .btn-review:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-
-        /* Agent CTA */
-        .sd-agent {
-          background: var(--surface);
-          border: 1px solid var(--border-hi);
-          border-radius: 16px;
-          padding: 26px;
-          position: relative;
-          overflow: hidden;
-          animation: agentIn 0.5s ease;
-          margin-bottom: 16px;
-        }
-        .sd-agent-glow {
-          position: absolute;
-          width: 400px; height: 300px;
-          border-radius: 50%;
-          background: radial-gradient(circle, rgba(124,58,237,0.1) 0%, transparent 70%);
-          top: -100px; right: -100px;
-          pointer-events: none;
-        }
-        .sd-agent-top {
-          display: flex;
-          align-items: flex-start;
-          gap: 16px;
-          margin-bottom: 18px;
-        }
-        .sd-agent-icon {
-          width: 44px; height: 44px;
-          background: var(--grad);
-          border-radius: 12px;
-          display: flex; align-items: center; justify-content: center;
-          flex-shrink: 0;
-          box-shadow: 0 0 24px var(--glow-p);
-        }
-        .sd-agent-label { font-size: 10px; color: var(--purple-hi); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
-        .sd-agent-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; margin-bottom: 4px; }
-        .sd-agent-desc { font-size: 12px; color: var(--text-dim); font-weight: 300; line-height: 1.6; }
-
-        .sd-agent-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px; }
-        .sd-agent-row {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 10px 14px;
-          background: var(--surface2);
-          border: 1px solid var(--border);
-          border-radius: 8px;
-          font-size: 12px;
-          color: var(--text-dim);
-        }
-        .sd-agent-row-icon {
-          width: 20px; height: 20px;
-          border-radius: 50%;
-          display: flex; align-items: center; justify-content: center;
-          flex-shrink: 0;
-          font-size: 10px;
-        }
-
-        .sd-agent-btns { display: flex; gap: 10px; flex-wrap: wrap; }
-        .btn-agent-accept {
-          padding: 12px 24px;
-          background: var(--grad);
-          border: none;
-          border-radius: 8px;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 13px;
-          font-weight: 600;
-          color: white;
-          cursor: pointer;
-          letter-spacing: 0.04em;
-          transition: all 0.2s;
-          box-shadow: 0 4px 20px var(--glow-p);
-          display: flex; align-items: center; gap: 8px;
-        }
-        .btn-agent-accept:hover { transform: translateY(-1px); box-shadow: 0 8px 28px var(--glow-p); }
-        .btn-agent-decline {
-          padding: 12px 24px;
-          background: transparent;
-          border: 1px solid var(--border);
-          border-radius: 8px;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 13px;
-          font-weight: 400;
-          color: var(--text-faint);
-          cursor: pointer;
-          letter-spacing: 0.04em;
-          transition: all 0.18s;
-        }
-        .btn-agent-decline:hover { border-color: var(--border-hi); color: var(--text); }
-
-        /* Accepted banner */
-        .sd-accepted {
-          display: flex; align-items: center; gap: 10px;
-          padding: 14px 18px;
-          background: var(--green-dim);
-          border: 1px solid rgba(74,222,128,0.25);
-          border-radius: 10px;
-          font-size: 13px;
-          color: var(--green);
-          animation: fadeUp 0.3s ease;
-          margin-bottom: 20px;
-        }
-        .sd-accepted span { font-weight: 300; font-size: 12px; }
-
-        /* Mark as done final CTA */
-        .sd-done-bar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 16px;
-          padding: 18px 20px;
-          background: var(--green-dim);
-          border: 1px solid rgba(74,222,128,0.25);
-          border-radius: 12px;
-          animation: fadeUp 0.3s ease;
-          flex-wrap: wrap;
-        }
-        .sd-done-info { font-size: 13px; color: var(--green); font-weight: 300; }
-        .sd-done-info strong { font-weight: 600; }
-        .btn-done {
-          padding: 10px 22px;
-          background: var(--green);
-          border: none;
-          border-radius: 8px;
-          font-family: 'JetBrains Mono', monospace;
-          font-size: 12px;
-          font-weight: 600;
           color: #000;
+          border: none;
           cursor: pointer;
-          letter-spacing: 0.04em;
-          transition: all 0.2s;
-          white-space: nowrap;
-          display: flex; align-items: center; gap: 6px;
+          transition: opacity 0.15s, transform 0.1s;
         }
-        .btn-done:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(74,222,128,0.3); }
+        .sd-section-done-btn:hover { opacity: 0.85; }
+        .sd-section-done-btn:active { transform: scale(0.97); }
+
+        .sd-section-done-hint {
+          font-size: 12px;
+          color: var(--text-faint);
+        }
+
+        /* ── Skeleton ── */
+        .sd-skeleton {
+          height: 80px;
+          border-radius: 12px;
+          background: var(--surface2);
+          animation: sd-pulse 1.4s ease-in-out infinite;
+        }
+        @keyframes sd-pulse {
+          0%, 100% { opacity: 1; }
+          50%       { opacity: 0.45; }
+        }
+
+        /* ── Fade-in ── */
+        @keyframes sd-fade-up {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        .sd-step { animation: sd-fade-up 0.22s ease both; }
       `}</style>
 
       {/* Back */}
       <button className="sd-back" onClick={() => setState({ page: "roadmap", selectedItem: null })}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
-        </svg>
-        back to roadmap
+        ← back to roadmap
       </button>
 
       {/* Header */}
       <div className="sd-header">
-        <div className="sd-header-icon">{item.icon}</div>
-        <div className="sd-header-meta">
-          <div className="sd-header-top">
-            <span className="sd-section-num">section {item.section}</span>
-            <div className="sd-sev-badge" style={{ background: cfg.bg, border: `1px solid ${cfg.border}`, color: cfg.color }}>
-              <div className="sd-sev-dot" style={{ background: cfg.color }} />
-              {cfg.label}
-            </div>
+        <div className="sd-icon">{item.icon}</div>
+        <div>
+          <div
+            className="sd-sev-pill"
+            style={{ color: cfg.color, background: cfg.bg, borderColor: cfg.border }}
+          >
+            <span style={{ width: 5, height: 5, borderRadius: "50%", background: cfg.color, display: "inline-block" }} />
+            {cfg.label}
           </div>
           <div className="sd-title">{item.title}</div>
           <div className="sd-desc">{item.description}</div>
         </div>
       </div>
 
-      {/* Check progress */}
-      <div className="sd-check-progress">
-        <div className="sd-check-label">
-          <strong>{checked.size}</strong> / {item.substeps.length} checks resolved
+      {/* Progress bar */}
+      {!analysing && (
+        <div className="sd-progress">
+          <div className="sd-progress-labels">
+            <span>{allResolved ? "All resolved" : `${resolvedCount} of ${totalSteps} resolved`}</span>
+            <span>{progressPct}%</span>
+          </div>
+          <div className="sd-progress-track">
+            <div className="sd-progress-fill" style={{ width: `${progressPct}%` }} />
+          </div>
         </div>
-        <div className="sd-check-track">
-          <div className="sd-check-fill" style={{ width: `${(checked.size / item.substeps.length) * 100}%` }} />
-        </div>
-      </div>
+      )}
 
-      {/* Substep checklist */}
-      <div className="sd-steps-label">// checklist — {item.substeps.length} items</div>
+      {/* Steps */}
       <div className="sd-steps">
-        {item.substeps.map(step => {
-          const isChecked = checked.has(step.id);
-          return (
-            <div
-              key={step.id}
-              className={`sd-step ${isChecked ? "is-checked" : ""}`}
-              onClick={() => toggle(step.id)}
-            >
-              <div className="sd-checkbox">
-                {isChecked && (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                )}
-              </div>
-              <div className="sd-step-content">
-                <div className="sd-step-label">{step.label}</div>
-                <div className="sd-step-desc">{step.description}</div>
-              </div>
-            </div>
-          );
-        })}
+        {analysing
+          ? item.substeps.map(step => (
+              <div key={step.id} className="sd-skeleton" />
+            ))
+          : item.substeps.map((step, i) => {
+              const s = stepsState[step.id];
+              if (!s) return null;
+
+              const isResolved = s.state === "done";
+              const isFixing  = s.state === "ai-fixing";
+              const needsFix  = s.status === "needs_fix";
+
+              const dotColor = isResolved
+                ? "var(--green)"
+                : isFixing
+                ? "var(--blue-hi)"
+                : needsFix
+                ? "var(--yellow)"
+                : "var(--green)";
+
+              return (
+                <div
+                  key={step.id}
+                  className={`sd-step${isResolved ? " step-resolved" : ""}${isFixing ? " step-fixing" : ""}`}
+                  style={{ animationDelay: `${i * 50}ms` }}
+                >
+                  {/* Top row */}
+                  <div className="sd-step-top">
+                    <div className="sd-step-label">
+                      <span className="sd-step-dot" style={{ background: dotColor }} />
+                      {step.label}
+                    </div>
+
+                    {isResolved && (
+                      <span className="sd-badge" style={{ background: "var(--green-dim)", color: "var(--green)" }}>
+                        Resolved
+                      </span>
+                    )}
+                    {!isResolved && !isFixing && needsFix && s.mode === null && (
+                      <span className="sd-badge" style={{ background: "var(--yellow-dim)", color: "var(--yellow)" }}>
+                        Action required
+                      </span>
+                    )}
+                    {!isResolved && !isFixing && needsFix && s.mode === "manual" && (
+                      <span className="sd-badge" style={{ background: "var(--yellow-dim)", color: "var(--yellow)" }}>
+                        Manual fix
+                      </span>
+                    )}
+                    {isFixing && (
+                      <span className="sd-badge" style={{ background: "var(--blue-dim)", color: "var(--blue-hi)" }}>
+                        AI fixing…
+                      </span>
+                    )}
+                    {!needsFix && !isFixing && (
+                      <span className="sd-badge" style={{ background: "var(--green-dim)", color: "var(--green)" }}>
+                        No issues
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Description */}
+                  <div className="sd-step-desc">{step.description}</div>
+
+                  {/* Actions */}
+                  {needsFix && !isResolved && (
+                    <>
+                      {s.mode === null && (
+                        <div className="sd-actions">
+                          <button className="sd-btn sd-btn-ai" onClick={() => setMode(step.id, "agent")}>
+                            Let AI fix
+                          </button>
+                          <button className="sd-btn" onClick={() => setMode(step.id, "manual")}>
+                            Fix manually
+                          </button>
+                        </div>
+                      )}
+
+                      {s.mode === "manual" && !isFixing && (
+                        <div className="sd-actions">
+                          <button className="sd-btn sd-btn-confirm" onClick={() => markDone(step.id)}>
+                            Mark as fixed
+                          </button>
+                          <button className="sd-btn sd-btn-ghost" onClick={() => cancelMode(step.id)}>
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+
+                      {isFixing && (
+                        <div className="sd-ai-spinner">
+                          <div className="sd-spinner" />
+                          Applying fix automatically…
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
       </div>
 
-      {/* Review bar — always visible, disabled until all checked */}
-      {!reviewed && (
-        <div className="sd-review-bar">
-          <div className="sd-review-info">
-            {allChecked
-              ? <>All checks reviewed. <strong>Ready to hand off to the AI agent.</strong></>
-              : <><strong>{uncheckedCount} item{uncheckedCount !== 1 ? "s" : ""}</strong> still need your attention before continuing.</>
-            }
-          </div>
-          <button
-            className="btn-review"
-            disabled={!allChecked}
-            onClick={() => setReviewed(true)}
-          >
-            I've resolved all checks →
-          </button>
-        </div>
-      )}
-
-      {/* AI Agent CTA — shown after all checked and reviewed */}
-      {reviewed && !agentAccepted && !agentDismissed && (
-        <div className="sd-agent">
-          <div className="sd-agent-glow" />
-          <div className="sd-agent-top">
-            <div className="sd-agent-icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
-                <path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/><circle cx="19" cy="5" r="3"/>
-              </svg>
-            </div>
-            <div>
-              <div className="sd-agent-label">AI Agent</div>
-              <div className="sd-agent-title">Want me to apply the fixes?</div>
-              <div className="sd-agent-desc">
-                I can automatically implement the changes for this section, open a pull request, and explain every modification made.
-              </div>
-            </div>
-          </div>
-
-          <div className="sd-agent-list">
-            {item.substeps.map(s => (
-              <div key={s.id} className="sd-agent-row">
-                <div className="sd-agent-row-icon" style={{ background: "var(--purple-dim)", color: "var(--purple-hi)" }}>
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <polyline points="20 6 9 17 4 12"/>
-                  </svg>
-                </div>
-                <div style={{ flex: 1 }}>
-                  <strong style={{ color: "var(--text)", fontWeight: 500 }}>{s.label}</strong>
-                </div>
-                <span style={{ fontSize: "9px", color: "var(--purple-hi)", fontWeight: 600, letterSpacing: "0.06em" }}>AUTO-FIX</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="sd-agent-btns">
-            <button className="btn-agent-accept" onClick={() => setAgentAccepted(true)}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 6v6l4 2"/><circle cx="19" cy="5" r="3"/>
-              </svg>
-              $ agent.apply_fixes()
-            </button>
-            <button className="btn-agent-decline" onClick={() => setAgentDismissed(true)}>
-              I'll handle it myself
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Agent accepted */}
-      {agentAccepted && (
-        <div className="sd-accepted">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
-          <div>
-            <div style={{ fontWeight: 500, marginBottom: "2px" }}>Agent is working on the fixes...</div>
-            <span>You'll receive a pull request once all changes are applied and tested.</span>
-          </div>
-        </div>
-      )}
-
-      {/* Mark section as done — shown after agent decision */}
-      {reviewed && (agentAccepted || agentDismissed) && (
-        <div className="sd-done-bar">
-          <div className="sd-done-info">
-            <strong>Section complete.</strong> Mark it as done to unlock the next section on the roadmap.
-          </div>
-          <button className="btn-done" onClick={markSectionDone}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <polyline points="20 6 9 17 4 12"/>
-            </svg>
+      {/* Section complete */}
+      {allResolved && !analysing && (
+        <div className="sd-section-done">
+          <button className="sd-section-done-btn" onClick={markSectionDone}>
             Mark section as done
           </button>
+          <span className="sd-section-done-hint">All items resolved. Nice work.</span>
         </div>
       )}
     </div>
