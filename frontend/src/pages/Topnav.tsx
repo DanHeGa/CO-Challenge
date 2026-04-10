@@ -1,5 +1,6 @@
 import type { AppState } from "../types";
 import { SignOutButton } from "../components/SignOut";
+import { useState } from "react";
 
 interface Props {
   state: AppState;
@@ -21,6 +22,11 @@ const BREADCRUMBS: Partial<Record<AppState["page"], { label: string; page: AppSt
 
 export default function TopNav({ state, setState }: Props) {
   if (state.page === "auth") return null;
+
+  const [session, setSession] = useState(() => {
+    const s = localStorage.getItem("session");
+    return s ? JSON.parse(s) : null;
+  });
 
   const crumbs = BREADCRUMBS[state.page] || [];
 
@@ -69,7 +75,7 @@ export default function TopNav({ state, setState }: Props) {
             ) : "J"}
           </div>
           <span style={{ fontSize: "12px" }}>
-            {state.authMethod === "github" ? "github user" : "dev@example.com"}
+            {state.authMethod === "github" ? session.user?.email || "user email" : "logged in" }
           </span>
         </div>
         <SignOutButton state={state} setState={setState} />
