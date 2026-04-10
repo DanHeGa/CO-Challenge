@@ -16,6 +16,7 @@ const INITIAL_STATE: AppState = {
   repoName: "",
   selectedItem: null,
   scanStatus: "idle",
+  completedSections: [],
 };
 
 export default function App() {

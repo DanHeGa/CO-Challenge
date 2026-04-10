@@ -17,7 +17,10 @@ export interface RoadmapItem {
 
 export interface AppState {
   page: "landing" | "roadmap" | "step-detail" | "scanning" | "repo-connect" | "auth";
+  authMethod: "github" | "email" | null;
+  repoUrl: string;
   repoName: string;
+  scanStatus: "idle" | "scanning" | "done";
   selectedItem: RoadmapItem | null;
   /** IDs of sections the user has fully resolved and marked as done */
   completedSections: string[];
