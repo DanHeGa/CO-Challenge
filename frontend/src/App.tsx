@@ -6,6 +6,7 @@ import ScanningPage from "./pages/Scanningpage";
 import RoadmapPage from "./pages/Roadmappage";
 import StepDetailPage from "./pages/Scanningpage";
 import TopNav from "./pages/Topnav";
+import { SignWithGithub } from "./components/SignWithGithub";
 
 // ─── AUTH PAGE ────────────────────────────────────────────────────────────────
 
@@ -213,7 +214,7 @@ function AuthPage({ onAuth }: { onAuth: (method: "github" | "email") => void }) 
             {loading ? <><span className="spinner"/>running...</> : mode === "login" ? "$ auth login" : "$ auth register"}
           </button>
           <div className="auth-divider"><div className="auth-div-line"/><span className="auth-div-text">or continue with</span><div className="auth-div-line"/></div>
-          <button className="btn-github" onClick={handleGithub} disabled={loading}><GitHubIcon/>github oauth</button>
+          <SignWithGithub />
           <p className="auth-footer-note">
             {mode === "login" ? <>No account? <button onClick={() => handleSwitch("signup")}>register()</button></> : <>Have an account? <button onClick={() => handleSwitch("login")}>login()</button></>}
           </p>

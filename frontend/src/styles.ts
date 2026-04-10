@@ -136,4 +136,26 @@ a { color: inherit; text-decoration: none; }
   color: white;
   flex-shrink: 0;
 }
+
+.btn-github {
+  width: 100%;
+  padding: 11px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  transition: all 0.18s ease;
+  letter-spacing: 0.02em;
+}
+.btn-github:hover {
+  border-color: rgba(120,80,255,0.35);
+  color: var(--text);
+  background: rgba(120,80,255,0.06);
+  transform: translateY(-1px);
+}
 `;
