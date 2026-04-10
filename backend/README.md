@@ -114,7 +114,7 @@ cp .env.example .env
 # GITHUB_CLIENT_SECRET, ANTHROPIC_API_KEY
 
 # 3. Run
-uvicorn app.main:app --reload --port 8000
+uvicorn main:app --reload --port 8000
 ```
 
 API docs available at: http://localhost:8000/docs
