@@ -7,6 +7,7 @@ import ScanningPage from "./pages/Scanningpage";
 import RoadmapPage from "./pages/Roadmappage";
 import StepDetailPage from "./pages/Stepdetailpage";
 import TopNav from "./pages/Topnav";
+import { SignWithGithub } from "./components/SignWithGithub";
 
 const INITIAL_STATE: AppState = {
   page: "auth",
